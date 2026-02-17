@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Emotions Memory GOD MODE 3D</title>
+<style>
+body{margin:0;font-family:Arial;text-align:center;overflow-x:hidden;background:linear-gradient(45deg,#ff99cc,#ff4da6);}
+h1{font-size:50px;color:white;text-shadow:3px 3px 10px #000;margin-bottom:20px;}
+#menu{padding:20px;min-height:100vh;display:flex;flex-direction:column;justify-content:center;align-items:center;}
+#instructions{background:rgba(255,255,255,0.9);padding:15px 20px;border-radius:15px;max-width:600px;margin-bottom:20px;font-size:16px;text-align:left;box-shadow:0 5px 15px rgba(0,0,0,0.3);}
+input,select{padding:8px;margin:5px;font-size:14px;border-radius:8px;border:1px solid #ccc;}
+button{padding:12px 25px;margin-top:15px;font-size:18px;border:none;border-radius:12px;background:#ff69b4;color:white;cursor:pointer;box-shadow:0 5px 10px rgba(0,0,0,0.3);transition:0.3s;}
+button:hover{transform:scale(1.05);background:#ff1493;}
+.players{display:flex;justify-content:center;gap:15px;flex-wrap:wrap;margin-top:10px;}
+.player{padding:10px;border-radius:15px;background:#fff;width:140px;transition:0.3s;box-shadow:0 5px 15px rgba(0,0,0,0.3);}
+.player.active{box-shadow:0 0 25px gold;transform:scale(1.05);animation:jump 1s infinite;}
+@keyframes jump{0%{transform:translateY(0);}50%{transform:translateY(-8px);}100%{transform:translateY(0);}}
+#game{display:none;}
+.board{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:12px;max-width:800px;margin:20px auto;}
+.card{width:100%;height:150px;perspective:1000px;cursor:pointer;}
+.inner{width:100%;height:100%;position:relative;transform-style:preserve-3d;transition:0.7s;border-radius:15px;}
+.flip .inner{transform:rotateY(180deg) scale(1.05);}
+.front,.back{position:absolute;width:100%;height:100%;border-radius:15px;backface-visibility:hidden;display:flex;justify-content:center;align-items:center;flex-direction:column;box-shadow:0 5px 15px rgba(0,0,0,0.3);}
+.front{background:#8B4513;color:white;font-size:30px;}
+.back{background:#fff;transform:rotateY(180deg);font-size:28px;}
+.power{background:gold !important;animation:glow 1s infinite alternate;}
+@keyframes glow{0%{box-shadow:0 0 5px gold;}100%{box-shadow:0 0 20px gold;}}
+.heart{position:fixed;bottom:-20px;font-size:20px;animation:floatUp 6s linear infinite;opacity:0.7;}
+@keyframes floatUp{0%{transform:translateY(0);}100%{transform:translateY(-110vh);}}
+#ranking{position:fixed;right:10px;top:10px;background:white;padding:10px;border-radius:10px;font-size:14px;}
+@media(max-width:700px){h1{font-size:35px;}.card{height:120px;}.player{width:100px;font-size:12px;}.board{gap:8px;}}
+</style>
+</head>
+<body>
+
+<!-- Menu -->
+<div id="menu">
+<h1>💖 Emotions Memory GOD MODE 3D 💖</h1>
+<div id="instructions">
+<b>Instructions (English):</b><br>
+- Flip two cards to find a matching emotion.<br>
+- If the cards match, you earn points.<br>
+- The gold 💎 Power Card gives extra points.<br>
+- Play with friends or enable the CPU bot.<br>
+- The current player's turn is highlighted.<br>
+</div>
+<label>Number of Players:</label>
+<select id="playerCount">
+<option value="1">1</option>
+<option value="2" selected>2</option>
+<option value="3">3</option>
+<option value="4">4</option>
+</select>
+<br>
+<input placeholder="Player 1 Name" id="name1">
+<input placeholder="Player 2 Name" id="name2">
+<input placeholder="Player 3 Name" id="name3">
+<input placeholder="Player 4 Name" id="name4">
+<br>
+<label><input type="checkbox" id="useBot"> Play with CPU Bot</label>
+<br>
+<button onclick="startGame()">Start Game</button>
+</div>
+
+<!-- Game -->
+<div id="game">
+<div class="players" id="players"></div>
+<div class="board" id="board"></div>
+</div>
+
+<div id="ranking">
+<b>🏆 Champions</b>
+<div id="champList"></div>
+</div>
+
+<script>
+// Emotions
+const emotions=[
+["Happy","😊"],["Sad","😢"],["Angry","😡"],["Scared","😱"],["Excited","🤩"],["Bored","😐"],
+["Nervous","😬"],["Confused","😕"],["Anxious","😰"],["Hungry","😋"],["Frustrated","😤"],
+["Surprised","😲"],["Love","😍"],["Sleepy","😴"],["Proud","😎"],["Tired","🥱"]
+];
+
+let players=[], scores=[], currentPlayer=0, useBot=false;
+let cards=[], first=null, second=null, lock=false, powerIndex=-1, memoryAI={};
+
+// Floating hearts
+setInterval(()=>{
+let heart=document.createElement("div");
+heart.className="heart";
+heart.style.left=Math.random()*100+"vw";
+heart.innerText=["❤️","💖","💗","💘"][Math.floor(Math.random()*4)];
+document.body.appendChild(heart);
+setTimeout(()=>heart.remove(),6000);
+},700);
+
+// Start game
+function startGame(){
+let count=parseInt(document.getElementById("playerCount").value);
+useBot=document.getElementById("useBot").checked;
+players=[]; scores=[];
+for(let i=1;i<=count;i++){
+  let name=document.getElementById("name"+i).value || "Player "+i;
+  players.push(name);
+  scores.push(0);
+}
+if(useBot && count>=1) players[count-1]="CPU 🤖";
+document.getElementById("menu").style.display="none";
+document.getElementById("game").style.display="block";
+createPlayersUI();
+createBoard();
+updateTurn();
+loadRanking();
+}
+
+// Create players UI
+function createPlayersUI(){
+const container=document.getElementById("players"); container.innerHTML="";
+players.forEach((name,i)=>{
+let div=document.createElement("div");
+div.className="player"; div.id="player"+i;
+div.innerHTML=`<div style="font-size:30px;">😃</div><div>${name}</div><div>Score: <span id="score${i}">0</span></div>`;
+container.appendChild(div);
+});
+}
+
+// Create board
+function createBoard(){
+cards=[];
+emotions.forEach(e=>{cards.push(e);cards.push(e);});
+cards.sort(()=>Math.random()-0.5);
+powerIndex=Math.floor(Math.random()*cards.length);
+const board=document.getElementById("board"); board.innerHTML="";
+cards.forEach((e,i)=>{
+let card=document.createElement("div"); card.className="card";
+card.innerHTML=`<div class="inner"><div class="front">🖐</div><div class="back ${i===powerIndex?'power':''}"><div style="font-size:30px">${i===powerIndex?'💎':e[1]}</div><div>${i===powerIndex?'Power':e[0]}</div></div></div>`;
+card.addEventListener("click",()=>flipCard(card,e,i));
+board.appendChild(card);
+});
+}
+
+// Flip card
+function flipCard(card,e,index){
+if(lock || card.classList.contains("flip")) return;
+card.classList.add("flip");
+if(!first){
+  first = {card,e,index};
+  rememberAI(index,e);
+} else {
+  second = {card,e,index};
+  lock = true;
+  const allCards=document.querySelectorAll(".card");
+  allCards.forEach(c=>c.style.pointerEvents="none");
+  rememberAI(index,e);
+  setTimeout(checkMatch,600);
+}
+}
+
+// Check match
+function checkMatch(){
+const allCards=document.querySelectorAll(".card");
+if(first.index===powerIndex||second.index===powerIndex){ activatePower(); resetTurn(); return; }
+if(first.e[0]===second.e[0]){
+scores[currentPlayer]+=2; updateScore(); confetti(); saveChampion(players[currentPlayer]); resetTurn(false);
+}else{
+first.card.classList.remove("flip"); second.card.classList.remove("flip");
+nextTurn();
+}
+resetTurn();
+allCards.forEach(c=>c.style.pointerEvents="auto");
+}
+
+function resetTurn(change=true){ first=null; second=null; lock=false; if(change) nextTurn(); }
+
+function nextTurn(){ currentPlayer++; if(currentPlayer>=players.length) currentPlayer=0; updateTurn(); if(players[currentPlayer]==="CPU 🤖") setTimeout(botPlay,1000); }
+function updateTurn(){ players.forEach((_,i)=>{document.getElementById("player"+i).classList.remove("active");}); document.getElementById("player"+currentPlayer).classList.add("active"); }
+function updateScore(){document.getElementById("score"+currentPlayer).innerText=scores[currentPlayer]; }
+
+function activatePower(){
+document.body.style.background="linear-gradient(45deg,#00ffff,#ff00ff)"; scores[currentPlayer]+=5; updateScore(); confetti();
+setTimeout(()=>{document.body.style.background="linear-gradient(45deg,#ff99cc,#ff4da6)";},1500);
+}
+
+function confetti(){
+for(let i=0;i<30;i++){
+let c=document.createElement("div"); c.className="heart"; c.style.left=Math.random()*100+"vw";
+c.style.fontSize=(14+Math.random()*18)+"px"; c.innerText=["🎉","✨","💥","🌟"][Math.floor(Math.random()*4)];
+document.body.appendChild(c); setTimeout(()=>c.remove(),4000);
+}
+}
+
+function rememberAI(index,e){ memoryAI[index]=e[0]; }
+
+function botPlay(){
+let flipped=document.querySelectorAll(".flip"); if(flipped.length>=2) return;
+let keys=Object.keys(memoryAI);
+for(let i=0;i<keys.length;i++){for(let j=i+1;j<keys.length;j++){ if(memoryAI[keys[i]]===memoryAI[keys[j]]){
+let cardsDom=document.querySelectorAll(".card"); cardsDom[keys[i]].click(); setTimeout(()=>cardsDom[keys[j]].click(),600); return; } } }
+let cardsDom=document.querySelectorAll(".card"); let available=[]; cardsDom.forEach((c,i)=>{if(!c.classList.contains("flip")) available.push(i);});
+if(available.length>=2){ let r1=available[Math.floor(Math.random()*available.length)]; cardsDom[r1].click(); setTimeout(()=>{let r2=available[Math.floor(Math.random()*available.length)]; cardsDom[r2].click();},600);}
+}
+
+// Ranking
+function saveChampion(name){
+let champs=JSON.parse(localStorage.getItem("champions")||"[]");
+if(!champs.includes(name)){ champs.push(name); localStorage.setItem("champions",JSON.stringify(champs)); }
+loadRanking();
+}
+function loadRanking(){ let champs=JSON.parse(localStorage.getItem("champions")||"[]"); document.getElementById("champList").innerHTML=champs.join("<br>"); }
+
+</script>
+</body>
+</html>
